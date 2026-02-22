@@ -1,0 +1,6 @@
+description = "Resume an interrupted Gemini Task Runner session"
+
+prompt = """Resume the Gemini Task Runner orchestration session:
+
+node /home/macbook/projects/gemini-task-runner/dist/index.js resume
+"""

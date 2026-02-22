@@ -1,0 +1,22 @@
+# Node modules
+node_modules/
+
+# Build output
+dist/
+
+# Env files
+.env
+.env.*
+
+# Task Runner state and temporary outputs
+.task-state.json
+.design-output.md
+.plan-output.md
+.execute-outputs.md
+.subtask-*.md
+.output-*.md
+.user-task.md
+
+# OS specific files
+.DS_Store
+Thumbs.db

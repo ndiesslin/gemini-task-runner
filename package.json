@@ -1,0 +1,17 @@
+{
+  "name": "gemini-task-runner",
+  "version": "1.0.0",
+  "description": "Gemini Extension for running complex tasks with state management",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "watch": "tsc -w",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^25.3.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.18"
+  }
+}

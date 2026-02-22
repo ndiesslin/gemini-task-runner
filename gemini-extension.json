@@ -1,0 +1,6 @@
+{
+  "name": "gemini-task-runner",
+  "version": "1.0.0",
+  "description": "Foundation for task orchestration and execution",
+  "contextFileName": "GEMINI.md"
+}

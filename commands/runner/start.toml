@@ -1,0 +1,11 @@
+description = "Start a new Gemini Task Runner session for a specific prompt"
+
+prompt = """Execute the Gemini Task Runner for the following request:
+
+<task>
+{{args}}
+</task>
+
+Run the following command to begin the orchestration:
+node /home/macbook/projects/gemini-task-runner/dist/index.js start "{{args}}"
+"""
