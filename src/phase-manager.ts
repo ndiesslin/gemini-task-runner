@@ -86,7 +86,7 @@ export class PhaseManager {
     const errorFile = path.join(this.projectRoot, '.error-design.md');
     if (fs.existsSync(errorFile)) contextFiles.push(errorFile);
 
-    return dispatchAgent('Architect', promptFile, contextFiles);
+    return await dispatchAgent('Architect', promptFile, contextFiles);
   }
 
   /**
@@ -107,7 +107,7 @@ export class PhaseManager {
     const errorFile = path.join(this.projectRoot, '.error-plan.md');
     if (fs.existsSync(errorFile)) contextFiles.push(errorFile);
 
-    const output = dispatchAgent('Planner', promptFile, contextFiles);
+    const output = await dispatchAgent('Planner', promptFile, contextFiles);
 
     if (output.status === 'success') {
       try {
@@ -294,7 +294,7 @@ export class PhaseManager {
     const errorFile = path.join(this.projectRoot, '.error-review.md');
     if (fs.existsSync(errorFile)) contextFiles.push(errorFile);
 
-    return dispatchAgent('Architect', promptFile, contextFiles);
+    return await dispatchAgent('Architect', promptFile, contextFiles);
   }
 
   /**
@@ -334,6 +334,6 @@ export class PhaseManager {
     const errorFile = path.join(this.projectRoot, '.error-validate.md');
     if (fs.existsSync(errorFile)) contextFiles.push(errorFile);
 
-    return dispatchAgent('Tester', promptFile, contextFiles);
+    return await dispatchAgent('Tester', promptFile, contextFiles);
   }
 }

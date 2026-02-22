@@ -81,29 +81,22 @@ export class WorkerPool {
 
   /**
    * Executes a single task.
-   * Wraps the synchronous dispatchAgent in a Promise and uses setImmediate
-   * to allow the event loop to process other events between tasks.
    */
-  private executeTask(task: WorkerTask): Promise<AgentOutput> {
-    return new Promise((resolve) => {
-      setImmediate(() => {
-        try {
-          const output = dispatchAgent(task.agentName, task.promptFile, task.contextFiles);
-          resolve(output);
-        } catch (error: any) {
-          resolve({
-            status: 'failure',
-            taskReport: error.message || 'Unknown error',
-            downstreamContext: {
-              interfaces: [],
-              patterns: [],
-              integrationPoints: [],
-              assumptions: [],
-              warnings: []
-            }
-          });
+  private async executeTask(task: WorkerTask): Promise<AgentOutput> {
+    try {
+      return await dispatchAgent(task.agentName, task.promptFile, task.contextFiles);
+    } catch (error: any) {
+      return {
+        status: 'failure',
+        taskReport: error.message || 'Unknown error during subtask execution',
+        downstreamContext: {
+          interfaces: [],
+          patterns: [],
+          integrationPoints: [],
+          assumptions: [],
+          warnings: []
         }
-      });
-    });
+      };
+    }
   }
 }
