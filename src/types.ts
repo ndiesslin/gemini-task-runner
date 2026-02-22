@@ -1,10 +1,15 @@
+export type TaskStatus = 'designing' | 'planning' | 'executing' | 'reviewing' | 'recovering' | 'refining' | 'validating' | 'completed' | 'failed';
+
 export interface TaskState {
   taskId: string;
   task: string;
-  status: 'in_progress' | 'completed' | 'failed';
+  status: TaskStatus;
   currentPhase: string;
   phases: Record<string, Phase>;
   subtasks: SubTask[];
+  history: Array<{ timestamp: number; state: TaskStatus; event: string }>;
+  retryCounts: Record<string, number>;
+  reviewIterations: number;
 }
 
 export interface Phase {
@@ -17,6 +22,8 @@ export interface Phase {
 export interface SubTask {
   id: string;
   role: string;
+  description: string;
+  type: 'original' | 'recovery' | 'refinement';
   status: 'pending' | 'in_progress' | 'completed' | 'failed';
   dependsOn: string[];
   output?: any;

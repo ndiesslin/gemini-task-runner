@@ -26,8 +26,15 @@ export class PhaseManager {
    * @param state - The current task state.
    */
   async runPhase(phaseName: string, state: TaskState): Promise<void> {
+    const previousErrors = state.phases[phaseName]?.errors || [];
     await this.stateStore.updatePhase(phaseName, { status: 'in_progress' });
     
+    // Save error context for the agent to use in retry
+    if (previousErrors.length > 0) {
+      const errorContextPath = path.join(this.projectRoot, `.error-${phaseName.toLowerCase()}.md`);
+      fs.writeFileSync(errorContextPath, `PREVIOUS ATTEMPT ERRORS:\n\n${previousErrors.join('\n')}\n\nPlease analyze these errors and correct your approach in this attempt.`);
+    }
+
     try {
       let output: AgentOutput;
       switch (phaseName) {
@@ -39,6 +46,9 @@ export class PhaseManager {
           break;
         case 'Execute':
           output = await this.runExecute(state);
+          break;
+        case 'Review':
+          output = await this.runReview(state);
           break;
         case 'Validate':
           output = await this.runValidate(state);
@@ -72,7 +82,11 @@ export class PhaseManager {
     const taskFilePath = path.join(this.projectRoot, '.user-task.md');
     fs.writeFileSync(taskFilePath, `USER TASK: ${state.task}`);
     
-    return dispatchAgent('Architect', promptFile, [taskFilePath]);
+    const contextFiles = [taskFilePath];
+    const errorFile = path.join(this.projectRoot, '.error-design.md');
+    if (fs.existsSync(errorFile)) contextFiles.push(errorFile);
+
+    return dispatchAgent('Architect', promptFile, contextFiles);
   }
 
   /**
@@ -88,7 +102,12 @@ export class PhaseManager {
     fs.writeFileSync(designFilePath, designOutput.taskReport);
 
     const promptFile = path.join(this.projectRoot, 'prompts', 'plan.md');
-    const output = dispatchAgent('Planner', promptFile, [designFilePath]);
+    
+    const contextFiles = [designFilePath];
+    const errorFile = path.join(this.projectRoot, '.error-plan.md');
+    if (fs.existsSync(errorFile)) contextFiles.push(errorFile);
+
+    const output = dispatchAgent('Planner', promptFile, contextFiles);
 
     if (output.status === 'success') {
       try {
@@ -119,6 +138,7 @@ export class PhaseManager {
           state.subtasks = subtasks.map((st: any) => ({
             id: st.id ? st.id.toString() : `subtask-${Math.random().toString(36).substr(2, 9)}`,
             role: st.role || 'Coder',
+            type: 'original',
             status: 'pending',
             dependsOn: (st.dependencies || st.dependsOn || []).map((d: any) => d.toString()),
             description: st.description || st.name || st.task || ''
@@ -128,6 +148,7 @@ export class PhaseManager {
            throw new Error('Planner output did not contain a valid subtask list.');
         }
       } catch (e: any) {
+        fs.writeFileSync(path.join(this.projectRoot, 'plan-parsing-error.log'), `ERROR: ${e.message}\n\nRESPONSE_TEXT:\n${output.taskReport}`);
         console.warn('Failed to parse subtasks from Planner output:', e.message);
         throw e;
       }
@@ -168,6 +189,9 @@ export class PhaseManager {
     const pendingTasks = state.subtasks.filter(st => st.status !== 'completed');
     let anyFailure = false;
 
+    const errorFile = path.join(this.projectRoot, '.error-execute.md');
+    const executeErrorContext = fs.existsSync(errorFile) ? [errorFile] : [];
+
     while (pendingTasks.length > 0) {
       const readyTasks = pendingTasks.filter(st => 
         st.dependsOn.every(depId => completedTaskIds.has(depId))
@@ -198,7 +222,7 @@ export class PhaseManager {
           subtask,
           agentName: subtask.role,
           promptFile: path.join(this.projectRoot, 'prompts', 'execute.md'),
-          contextFiles: [designFilePath, planFilePath, subtaskFilePath, ...dependencyContextFiles]
+          contextFiles: [designFilePath, planFilePath, subtaskFilePath, ...dependencyContextFiles, ...executeErrorContext]
         };
       });
 
@@ -242,14 +266,14 @@ export class PhaseManager {
   }
 
   /**
-   * Validate Phase: Call Tester with final combined output.
+   * Review Phase: Call Architect to critique the implementation and provide fixes.
    */
-  private async runValidate(state: TaskState): Promise<AgentOutput> {
+  private async runReview(state: TaskState): Promise<AgentOutput> {
     const designOutput = state.phases['Design']?.output;
     const planOutput = state.phases['Plan']?.output;
 
     if (!designOutput || !planOutput) {
-       throw new Error('Design or Plan output not found. Cannot proceed to Validate phase.');
+       throw new Error('Design or Plan output not found. Cannot proceed to Review phase.');
     }
 
     const designFilePath = path.join(this.projectRoot, '.design-output.md');
@@ -264,7 +288,52 @@ export class PhaseManager {
       .join('\n\n---\n\n');
     fs.writeFileSync(executeFilePath, subtaskOutputs);
 
+    const promptFile = path.join(this.projectRoot, 'prompts', 'review.md');
+    
+    const contextFiles = [designFilePath, planFilePath, executeFilePath];
+    const errorFile = path.join(this.projectRoot, '.error-review.md');
+    if (fs.existsSync(errorFile)) contextFiles.push(errorFile);
+
+    return dispatchAgent('Architect', promptFile, contextFiles);
+  }
+
+  /**
+   * Validate Phase: Call Tester with final combined output.
+   */
+  private async runValidate(state: TaskState): Promise<AgentOutput> {
+    const designOutput = state.phases['Design']?.output;
+    const planOutput = state.phases['Plan']?.output;
+
+    if (!designOutput || !planOutput) {
+       throw new Error('Design or Plan output not found. Cannot proceed to Validate phase.');
+    }
+
+    const designFilePath = path.join(this.projectRoot, '.design-output.md');
+    const planFilePath = path.join(this.projectRoot, '.plan-output.md');
+    const executeFilePath = path.join(this.projectRoot, '.execute-outputs.md');
+    const reviewOutput = state.phases['Review']?.output;
+    const reviewFilePath = path.join(this.projectRoot, '.review-output.md');
+
+    fs.writeFileSync(designFilePath, designOutput.taskReport);
+    fs.writeFileSync(planFilePath, planOutput.taskReport);
+
+    const subtaskOutputs = state.subtasks
+      .map(st => `### Subtask: ${st.role} (ID: ${st.id})\nStatus: ${st.status}\n\n${st.output?.taskReport || 'No report available.'}`)
+      .join('\n\n---\n\n');
+    fs.writeFileSync(executeFilePath, subtaskOutputs);
+    
+    if (reviewOutput) {
+      fs.writeFileSync(reviewFilePath, reviewOutput.taskReport);
+    }
+
     const promptFile = path.join(this.projectRoot, 'prompts', 'validate.md');
-    return dispatchAgent('Tester', promptFile, [designFilePath, planFilePath, executeFilePath]);
+    
+    const contextFiles = [designFilePath, planFilePath, executeFilePath];
+    if (fs.existsSync(reviewFilePath)) contextFiles.push(reviewFilePath);
+    
+    const errorFile = path.join(this.projectRoot, '.error-validate.md');
+    if (fs.existsSync(errorFile)) contextFiles.push(errorFile);
+
+    return dispatchAgent('Tester', promptFile, contextFiles);
   }
 }

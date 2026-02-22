@@ -24,15 +24,19 @@ async function main() {
     const initialState: TaskState = {
       taskId: Date.now().toString(),
       task: prompt,
-      status: 'in_progress',
+      status: 'designing',
       currentPhase: 'Design',
       phases: {
         'Design': { name: 'Design', status: 'pending', errors: [] },
         'Plan': { name: 'Plan', status: 'pending', errors: [] },
         'Execute': { name: 'Execute', status: 'pending', errors: [] },
+        'Review': { name: 'Review', status: 'pending', errors: [] },
         'Validate': { name: 'Validate', status: 'pending', errors: [] }
       },
-      subtasks: []
+      subtasks: [],
+      history: [{ timestamp: Date.now(), state: 'designing', event: 'Task started' }],
+      retryCounts: {},
+      reviewIterations: 0
     };
     await runner.start(initialState);
     console.log('Task completed successfully.');

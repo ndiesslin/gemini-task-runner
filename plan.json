@@ -1,0 +1,68 @@
+{
+  "taskReport": "I have created the plan:
+
+```json
+[
+  {
+    "id": 1,
+    "role": "Architect",
+    "description": "Define the `createPlan(subtasks: SubTask[])` function schema for LLM function calling.",
+    "dependsOn": []
+  },
+  {
+    "id": 2,
+    "role": "Coder",
+    "description": "Update `dispatchAgent` in `agent-dispatcher.ts` to handle LLM function calls using the defined schema.",
+    "dependsOn": [1]
+  },
+  {
+    "id": 3,
+    "role": "Coder",
+    "description": "Modify `runPlan` in `phase-manager.ts` to use the `createPlan` function for parsing the plan.",
+    "dependsOn": [2]
+  },
+  {
+    "id": 4,
+    "role": "Architect",
+    "description": "Extend the `AgentOutput` type in `types.ts` to include signals for the next desired phase.",
+    "dependsOn": []
+  },
+  {
+    "id": 5,
+    "role": "Coder",
+    "description": "Modify the `runLoop` in `runner.ts` to implement the self-correction loop and conditional phase execution based on the `AgentOutput` signals.",
+    "dependsOn": [4]
+  },
+  {
+    "id": 6,
+    "role": "Coder",
+    "description": "Refactor `dispatchAgent` in `agent-dispatcher.ts` to be asynchronous using `child_process.spawn` instead of `spawnSync`.",
+    "dependsOn": []
+  },
+  {
+    "id": 7,
+    "role": "Coder",
+    "description": "Simplify the `executeTask` method in `worker-pool.ts` to `await dispatchAgent(...)`.",
+    "dependsOn": [6]
+  },
+  {
+    "id": 8,
+    "role": "Architect",
+    "description": "Update the `TaskState` object in `types.ts` to hold the context in-memory.",
+    "dependsOn": []
+  },
+  {
+    "id": 9,
+    "role": "Coder",
+    "description": "Modify the `dispatchAgent` in `agent-dispatcher.ts` to construct the prompt from the `TaskState` object directly.",
+    "dependsOn": [8]
+  },
+  {
+    "id": 10,
+    "role": "Coder",
+    "description": "Update the `StateStore` in `state-store.ts` to persist the richer `TaskState` object automatically.",
+    "dependsOn": [8]
+  }
+]
+```"
+}

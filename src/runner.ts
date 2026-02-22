@@ -1,6 +1,6 @@
 import { StateStore } from './state-store';
 import { PhaseManager } from './phase-manager';
-import { TaskState, Phase } from './types';
+import { TaskState, Phase, TaskStatus } from './types';
 
 /**
  * Main orchestrator class to manage the task lifecycle.
@@ -52,7 +52,7 @@ export class Runner {
   private async runLoop(): Promise<void> {
     if (!this.state) return;
 
-    const phases = ['Design', 'Plan', 'Execute', 'Validate'];
+    const phases = ['Design', 'Plan', 'Execute', 'Review', 'Validate'];
     
     // Ensure all phases are initialized in the state
     for (const phaseName of phases) {
@@ -61,7 +61,10 @@ export class Runner {
       }
     }
 
-    this.state.status = 'in_progress';
+    this.state.status = 'designing';
+    this.state.retryCounts = this.state.retryCounts || {};
+    this.state.reviewIterations = this.state.reviewIterations || 0;
+    this.state.history = this.state.history || [];
     await this.stateStore.save(this.state);
 
     try {
@@ -72,9 +75,45 @@ export class Runner {
         }
 
         this.state.currentPhase = phaseName;
+        // Update status based on phase
+        const phaseToStatus: Record<string, TaskStatus> = {
+          'Design': 'designing',
+          'Plan': 'planning',
+          'Execute': 'executing',
+          'Review': 'reviewing',
+          'Validate': 'validating'
+        };
+        this.state.status = phaseToStatus[phaseName] || this.state.status;
+        this.state.history.push({ timestamp: Date.now(), state: this.state.status, event: `Entering phase ${phaseName}` });
+        
         await this.stateStore.save(this.state);
 
-        await this.phaseManager.runPhase(phaseName, this.state);
+        let retryCount = 0;
+        const maxRetries = 2;
+        let phaseSuccess = false;
+
+        while (retryCount <= maxRetries && !phaseSuccess) {
+          try {
+            await this.phaseManager.runPhase(phaseName, this.state);
+            phaseSuccess = true;
+          } catch (error: any) {
+            retryCount++;
+            console.warn(`Phase ${phaseName} failed (attempt ${retryCount}/${maxRetries + 1}): ${error.message}`);
+            
+            if (retryCount > maxRetries) {
+              throw error;
+            }
+            
+            // Brief delay before retry
+            await new Promise(resolve => setTimeout(resolve, 2000));
+            
+            // Reload state for retry context
+            const retryState = await this.stateStore.load();
+            if (retryState) {
+              this.state = retryState;
+            }
+          }
+        }
         
         // Reload state after phase completion to get updated output and status
         const updatedState = await this.stateStore.load();

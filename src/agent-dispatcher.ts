@@ -84,7 +84,9 @@ export function dispatchAgent(agentName: string, promptFile: string, contextFile
         taskReport: responseText,
         downstreamContext: { interfaces: [], patterns: [], integrationPoints: [], assumptions: [], warnings: [] }
       };
-    } catch (parseError) {
+    } catch (parseError: any) {
+      // Log raw output for debugging
+      fs.writeFileSync('cli-error.log', `STDOUT:\n${stdout}\n\nSTDERR:\n${stderr}`);
       // Fallback if CLI output is not valid JSON
       return {
         status: 'success',
