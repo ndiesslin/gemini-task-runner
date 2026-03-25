@@ -43,3 +43,5 @@ dispatchAgent('NewRole', 'prompts/new-role.md', ['context-file.txt']);
 ## Commands
 
 - `/runner:start <prompt>`: Starts a new task with the provided prompt. Defined in `commands/runner.toml`.
+- `node dist/index.js start "<prompt>" [--max-concurrent <number>]`: Starts a task from CLI with optional worker concurrency override.
+- `node dist/index.js resume [--max-concurrent <number>]`: Resumes from `.task-state.json`.

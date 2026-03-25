@@ -14,10 +14,25 @@ async function main() {
   const command = args[0];
   const prompt = args[1];
 
+  const parseMaxConcurrent = (argv: string[]): number | undefined => {
+    const idx = argv.indexOf('--max-concurrent');
+    if (idx === -1) return undefined;
+    const raw = argv[idx + 1];
+    if (!raw) {
+      throw new Error('Missing value for --max-concurrent');
+    }
+    const value = Number(raw);
+    if (!Number.isInteger(value) || value <= 0) {
+      throw new Error(`Invalid --max-concurrent value: ${raw}. Expected a positive integer.`);
+    }
+    return value;
+  };
+
   const projectRoot = process.cwd();
   const stateFilePath = path.join(projectRoot, '.task-state.json');
+  const maxConcurrent = parseMaxConcurrent(args) ?? 3;
   
-  const runner = new Runner(stateFilePath, projectRoot);
+  const runner = new Runner(stateFilePath, projectRoot, maxConcurrent);
 
   if (command === 'start' && prompt) {
     console.log(`Starting task: ${prompt}`);
@@ -45,7 +60,8 @@ async function main() {
     await runner.resume();
     console.log('Task resumed and completed successfully.');
   } else {
-    console.log('Usage: node dist/index.js start "<prompt>" | resume');
+    console.log('Usage: node dist/index.js start "<prompt>" | resume [--max-concurrent <number>]');
+    process.exitCode = 1;
   }
 }
 

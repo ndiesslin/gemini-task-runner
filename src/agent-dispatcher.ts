@@ -43,7 +43,7 @@ export async function dispatchAgent(agentName: string, promptFile: string, conte
         '--extensions', 'none'
       ];
 
-      const child = spawn('gemini', args);
+      const child = spawn('gemini', args, { cwd: process.cwd() });
       
       let stdout = '';
       let stderr = '';
@@ -102,8 +102,9 @@ export async function dispatchAgent(agentName: string, promptFile: string, conte
             downstreamContext: { interfaces: [], patterns: [], integrationPoints: [], assumptions: [], warnings: [] }
           });
         } catch (parseError: any) {
-          // Log raw output for debugging
-          fs.writeFileSync('cli-error.log', `STDOUT:\n${stdout}\n\nSTDERR:\n${stderr}`);
+          // Log raw output for debugging in project root (deterministic location)
+          const logPath = path.join(process.cwd(), 'cli-error.log');
+          fs.writeFileSync(logPath, `STDOUT:\n${stdout}\n\nSTDERR:\n${stderr}`);
           // Fallback if CLI output is not valid JSON
           return resolve({
             status: 'success',
